@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum ImportStatus {
+  pending
+  imported
+  parse_error
+}
+
+enum ReviewStatus {
+  needs_review
+  approved
+  rejected
+}
+
+enum CarClass {
+  popular
+  compacto
+  sedan
+  suv
+  picape
+  esportivo
+  luxo
+  supercarro
+  classico
+  eletrico
+  hibrido
+}
+
+enum CarRarity {
+  comum
+  incomum
+  raro
+  epico
+  lendario
+}
+
+enum TrackType {
+  circuit
+  street
+  highway
+  mountain
+  drag
+  endurance
+  mixed
+}
+
+model CarsRaw {
+  id           String       @id @default(cuid())
+  sourceName   String
+  sourceUrl    String       @unique
+  rawHtml      String?
+  rawText      String?
+  parsedData   Json?
+  importStatus ImportStatus @default(pending)
+  errorMessage String?
+  importedAt   DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  car         Car?
+  importLogs  ImportLog[]
+
+  @@index([importStatus])
+  @@map("cars_raw")
+}
+
+model Car {
+  id                      String       @id @default(cuid())
+  rawId                   String?      @unique
+  sourceName              String
+  sourceUrl               String       @unique
+  brand                   String?
+  model                   String?
+  version                 String?
+  year                    Int?
+  category                CarClass?
+  rarity                  CarRarity    @default(comum)
+  fuel                    String?
+  powerCv                 Float?
+  torqueKgfm              Float?
+  weightKg                Float?
+  powerToWeightKgPerCv    Float?
+  zeroToHundredSeconds    Float?
+  topSpeedKmh             Float?
+  cityConsumptionKml      Float?
+  roadConsumptionKml      Float?
+  traction                String?
+  gearbox                 String?
+  frontSuspension         String?
+  rearSuspension          String?
+  frontBrake              String?
+  rearBrake               String?
+  lengthMm                Float?
+  widthMm                 Float?
+  heightMm                Float?
+  wheelbaseMm             Float?
+  reviewStatus            ReviewStatus @default(needs_review)
+  notes                   String?
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  raw         CarsRaw?      @relation(fields: [rawId], references: [id], onDelete: SetNull)
+  battlesAsA  Battle[]      @relation("BattleCarA")
+  battlesAsB  Battle[]      @relation("BattleCarB")
+  wins        Battle[]      @relation("BattleWinner")
+
+  @@index([reviewStatus])
+  @@index([brand])
+  @@index([model])
+  @@map("cars")
+}
+
+model Track {
+  id                  String    @id @default(cuid())
+  slug                String    @unique
+  name                String
+  country             String
+  type                TrackType
+  description         String
+  powerWeight         Float
+  torqueWeight        Float
+  accelerationWeight   Float
+  topSpeedWeight      Float
+  powerToWeightWeight Float
+  comfortWeight       Float
+  handlingWeight      Float
+  brakeWeight         Float
+  efficiencyWeight    Float
+  suspensionWeight    Float
+  isActive            Boolean   @default(true)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  battles             Battle[]
+  @@map("tracks")
+}
+
+model Battle {
+  id            String   @id @default(cuid())
+  trackId       String
+  carAId        String
+  carBId        String
+  winnerCarId   String?
+  carAScore     Float
+  carBScore     Float
+  scoreDetails  Json
+  explanation   String
+  createdAt     DateTime @default(now())
+
+  track         Track    @relation(fields: [trackId], references: [id], onDelete: Restrict)
+  carA          Car      @relation("BattleCarA", fields: [carAId], references: [id], onDelete: Restrict)
+  carB          Car      @relation("BattleCarB", fields: [carBId], references: [id], onDelete: Restrict)
+  winnerCar     Car?     @relation("BattleWinner", fields: [winnerCarId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("battles")
+}
+
+model ImportLog {
+  id         String    @id @default(cuid())
+  rawId      String?
+  sourceUrl  String
+  level      String
+  message    String
+  details    Json?
+  createdAt  DateTime  @default(now())
+
+  raw        CarsRaw?  @relation(fields: [rawId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([level])
+  @@map("import_logs")
+}
